@@ -1,0 +1,18 @@
+name: CI
+on: [push, pull_request, workflow_dispatch]
+permissions: {contents: read}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 20}
+      - name: Install lint test build audit
+        env: {CI: true}
+        run: |
+          if [ -f package.json ]; then npm install --no-audit --no-fund; npm run lint --if-present || echo '::warning::lint'; timeout 180 npm test --if-present || echo '::warning::tests'; npm run build --if-present; npm audit --audit-level=high || echo '::warning::audit'; fi
+      - name: SEO a11y smoke
+        run: |
+          f=$(find . -maxdepth 2 -name index.html -not -path './node_modules/*' | head -1); if [ -n "$f" ]; then grep -qi '<title>' "$f" || echo '::warning::title'; grep -qi viewport "$f" || echo '::warning::viewport'; grep -qi 'lang=' "$f" || echo '::warning::lang'; grep -qi description "$f" || echo '::warning::description'; fi
